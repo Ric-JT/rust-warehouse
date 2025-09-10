@@ -30,6 +30,18 @@ struct Item {
     timestamp: UtcDateTime,
 }
 
+impl Item {
+    fn new(id: ItemId, name: String, quantity: u32, quality: Quality) -> Self {
+        Self {
+            id,
+            name,
+            quantity,
+            quality,
+            timestamp: UtcDateTime::now(),
+        }
+    }
+}
+
 type ItemRef = Rc<RefCell<Item>>;
 
 type Zone = Option<ItemRef>;
@@ -47,6 +59,25 @@ struct Warehouse {
     rr: u32, // Last index for round robin allocation
 }
 
+impl Warehouse {
+    fn new() -> Self {
+        let rows = (0..MAX_ROWS).map(|_|
+            (0..MAX_SHELVES).map(|_|
+                (0..MAX_LEVELS).map(|_|
+                    (0..MAX_ZONES).map(|_| None).collect())
+                .collect())
+            .collect())
+        .collect(); // creates nested Vec of Rows -> Shelves -> Levels -> Empty Zones (None)
+
+        Self {
+            layout: rows,
+            by_id: HashMap::new(),
+            by_name: HashMap::new(),
+            rr: 0,
+        }
+    }
+}
+
 fn main() {
-    println!("Hello, world!");
+    let mut warehouse = Warehouse::new();
 }
