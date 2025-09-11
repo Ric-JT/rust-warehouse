@@ -24,8 +24,8 @@ enum Quality {
     Normal,
     Oversized(u32),
     Fragile {
-        date: Date,
         max_level: u32,
+        date: Date,
     },
 }
 
@@ -260,9 +260,9 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
                     };
 
                     break Quality::Fragile {
+max_level,
                         date: UtcDateTime::now().date(), // TODO: Add logic to ask for expiration date
-                        max_level,
-                    }
+                                            }
                 }
                 _ => {}
             }
