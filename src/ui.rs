@@ -66,7 +66,6 @@ fn input_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType
 
 enum Menu{
     Main,
-    Allocation,
     NewItem,
 }
 
@@ -98,9 +97,6 @@ impl Menu {
                     Print("7 - Search for expiration dates"),
                     MoveToNextLine(1),
                 ).unwrap();
-            }
-            Self::Allocation => {
-                todo!();
             }
             Self::NewItem => {
                 crossterm::execute!(
@@ -193,7 +189,7 @@ max_level,
     Item::new(id, name, quantity, quality)
 }
 
-fn allocation_menu(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
+fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
     let new_item = new_item_menu(stdout);
 }
 
@@ -205,11 +201,11 @@ pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
             Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
                 match key_event.code {
                     KeyCode::Char('1') => {
-                        allocation_menu(stdout, warehouse, AllocationStrategy::First);
+                        allocate_new_item(stdout, warehouse, AllocationStrategy::First);
                         Menu::Main.render(stdout);
                     }
                     KeyCode::Char('2') => {
-                        allocation_menu(stdout, warehouse, AllocationStrategy::RR);
+                        allocate_new_item(stdout, warehouse, AllocationStrategy::RR);
                         Menu::Main.render(stdout);
                     }
                     KeyCode::Char('3') => todo!(),
