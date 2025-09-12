@@ -176,9 +176,9 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
                     };
 
                     break Quality::Fragile {
-max_level,
+                        max_level,
                         date: UtcDateTime::now().date(), // TODO: Add logic to ask for expiration date
-                                            }
+                    }
                 }
                 _ => {}
             }
