@@ -172,6 +172,10 @@ impl Item {
         }
     }
 
+    fn id_name(&self) -> (ItemId, String) {
+        (self.id, self.name.clone())
+    }
+
     pub fn fields_to_string(&self) -> (String, String, String, String, String) {
         let quality = match self.quality {
             Quality::Normal => String::from("Normal"),
