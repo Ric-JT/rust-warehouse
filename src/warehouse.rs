@@ -184,6 +184,13 @@ impl Item {
         };
         (self.id.to_string(), self.name.clone(), self.quantity.to_string(), quality, self.get_item_size().to_string())
     }
+
+    pub fn get_expiration_date(&self) -> Option<Date> {
+        match self.quality {
+            Quality::Fragile{ max_level: _, date} => Some(date),
+            _ => None,
+        }
+    }
 }
 
 type ItemRef = Rc<Item>;
