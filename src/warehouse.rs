@@ -159,6 +159,13 @@ impl Item {
             timestamp: UtcDateTime::now(),
         }
     }
+
+    fn get_item_size(&self) -> usize {
+        match self.quality {
+            Quality::Oversized(size) => size as usize,
+            _ => 1,
+        }
+    }
 }
 
 type ItemRef = Rc<Item>;
@@ -199,5 +206,53 @@ impl Warehouse {
             by_name: HashMap::new(),
             rr: 0,
         }
+    }
+
+    fn get(&self, coords: WarehouseCoords) -> &Zone {
+        let WarehouseCoords { r, s, l, z } = coords;
+        &self.layout[r][s][l][z]
+    }
+
+    fn check_empty(&self, coords: WarehouseCoords) -> bool {
+        self.get(coords).is_none()
+    }
+
+    fn check_empty_with_size(&self, coords: WarehouseCoords, item_size: usize) -> bool {
+        let difference = item_size - 1;
+
+        if difference == 0 { return self.check_empty(coords); }
+
+        let WarehouseCoords { r, s, l, z } = coords;
+        let aux = &self.layout[r][s][l][z..z+difference];
+        for check in aux {
+            if check.is_some() {return false}
+        }
+
+        true
+    }
+
+    pub fn find_valid_spot(&mut self, item: &Item, strategy: AllocationStrategy) -> Option<WarehouseCoords> {
+        let start_index = match strategy {
+            AllocationStrategy::First => 0,
+            AllocationStrategy::RR => self.rr,
+        };
+
+        let mut coord_iter = WarehouseCoordsIter::from_flattened(start_index);
+        let item_size = item.get_item_size();
+
+        match item.quality {
+            Quality::Normal => {},
+            Quality::Oversized(..) => { coord_iter.for_oversized(item_size); },
+            Quality::Fragile { max_level, .. } => { coord_iter.for_fragile(max_level as usize); },
+        }
+
+        for coords in coord_iter {
+            if self.check_empty_with_size(coords, item_size) { 
+                if let AllocationStrategy::RR = strategy { self.rr = coords.to_flattened() }
+                return Some(coords)
+            };
+        };
+
+        None
     }
 }
