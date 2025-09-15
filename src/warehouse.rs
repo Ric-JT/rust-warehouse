@@ -37,6 +37,11 @@ impl WarehouseCoords {
         Self::from(r, s, l, z)
     }
 
+    pub fn tuple_from_flattened(index: usize) -> (usize, usize, usize, usize) {
+        let WarehouseCoords { r, s, l, z } = WarehouseCoords::from_flattened(index);
+        (r, s, l, z)
+    }
+
     fn to_flattened(&self) -> usize {
         let mut idx = 0;
         idx += self.r * MAX_SHELVES * MAX_LEVELS * MAX_ZONES;
@@ -165,6 +170,15 @@ impl Item {
             Quality::Oversized(size) => size as usize,
             _ => 1,
         }
+    }
+
+    pub fn fields_to_string(&self) -> (String, String, String, String, String) {
+        let quality = match self.quality {
+            Quality::Normal => String::from("Normal"),
+            Quality::Oversized(..) => String::from("Oversized"),
+            Quality::Fragile{..} => String::from("Fragile"),
+        };
+        (self.id.to_string(), self.name.clone(), self.quantity.to_string(), quality, self.get_item_size().to_string())
     }
 }
 
