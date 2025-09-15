@@ -1,6 +1,6 @@
 use std::io::{Stdout};
 
-use crate::warehouse::{Warehouse, Item, Quality, AllocationStrategy};
+use crate::warehouse::{AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
 
 use time::{UtcDateTime, Date};
 use crossterm::{
@@ -78,6 +78,7 @@ fn wait_for_keypress(valid_keys: Vec<KeyCode>) {
 enum Menu{
     Main,
     NewItem,
+    SearchItem,
 }
 
 impl Menu {
@@ -126,6 +127,18 @@ impl Menu {
                     MoveToNextLine(1),
                     Print("Quality: "),
                     MoveToNextLine(1),
+                ).unwrap();
+            }
+            Self::SearchItem => {
+                crossterm::execute!(
+                    stdout,
+                    Clear(ClearType::All),
+                    MoveTo(0,0),
+                    Print("Search Item by "), //cursor at (15,0)
+                    MoveToNextLine(1),
+                    Print("Fill in the information, or press esc to cancel"),
+                    MoveToNextLine(2),
+                    Print("    : "), //cursor at (6,3)
                 ).unwrap();
             }
         }
@@ -209,6 +222,71 @@ fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: A
     else { warehouse.add_item(new_item, coords.unwrap()); }
 }
 
+fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchType) {
+    Menu::SearchItem.render(stdout);
+
+    let query = match search_type {
+        SearchType::ID => {
+            crossterm::execute!(
+                stdout,
+                MoveTo(15,0),
+                Print("ID"),
+                MoveTo(0,3),
+                Print("  ID"),
+                MoveTo(6,3),
+            ).unwrap();
+            input_echo(stdout, 6, 3, &InputType::SignedNumber)
+        },
+        SearchType::Name => {
+            crossterm::execute!(
+                stdout,
+                MoveTo(15,0),
+                Print("Name"),
+                MoveTo(0,3),
+                Print("Name"),
+                MoveTo(6,3),
+            ).unwrap();
+            input_echo(stdout, 6, 3, &InputType::Alphanumeric)
+        },
+    };
+
+    if query.is_none() { todo!() }
+    
+    let query = query.unwrap();
+
+    let results = warehouse.search_item(search_type, query);
+
+    crossterm::execute!(
+        stdout,
+        MoveTo(0,4),
+    ).unwrap();
+
+    match results {
+        None => {
+            crossterm::execute!(
+                stdout,
+                MoveToNextLine(1),
+                Print("No matching items found!"),
+            ).unwrap();
+        },
+        Some(results) => {
+            for (result, idx) in results {
+                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+                let (id, name, quantity, quality, size) = result.fields_to_string();
+                crossterm::execute!(
+                    stdout,
+                    MoveToNextLine(1),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    MoveToNextLine(1),
+                    Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}")),
+                ).unwrap();
+            }
+        },
+    }
+
+    wait_for_keypress(vec![KeyCode::Esc]);
+}
+
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::Main.render(stdout);
 
@@ -225,8 +303,15 @@ pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
                         Menu::Main.render(stdout);
                     }
                     KeyCode::Char('3') => todo!(),
-                    KeyCode::Char('4') => todo!(),
-                    KeyCode::Char('5') => todo!(),
+                    KeyCode::Char('4') => {
+                        search_item(stdout, warehouse, SearchType::ID);
+                        Menu::Main.render(stdout);
+                    },
+                    KeyCode::Char('5') => {
+                        search_item(stdout, warehouse, SearchType::Name);
+                        Menu::Main.render(stdout);
+                    },
+
                     KeyCode::Char('6') => todo!(),
                     KeyCode::Char('7') => todo!(),
                     KeyCode::Char('q') | KeyCode::Esc => return,
