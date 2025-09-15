@@ -197,6 +197,11 @@ pub enum AllocationStrategy{
     RR,
 }
 
+pub enum SearchType{
+    ID,
+    Name,
+}
+
 pub struct Warehouse {
     layout: Vec<Row>, // Row -> Vec<Shelf> -> Vec<Level> -> Vec<Zone> -> Option<Rc<RefCell<Item>>>
     by_id: HashMap<ItemId, Vec<(ItemRef,usize)>>,
@@ -285,5 +290,17 @@ impl Warehouse {
 
         self.by_id.entry(id).or_default().push((itemref.clone(),flattened_coord));
         self.by_name.entry(name).or_default().push((itemref,flattened_coord));
+    }
+
+    pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<(ItemRef, usize)>> {
+        match search_type {
+            SearchType::ID => {
+                let query = query.parse().unwrap();
+                self.by_id.get(&query)
+            },
+            SearchType::Name => {
+                self.by_name.get(&query)
+            },
+        }
     }
 }
