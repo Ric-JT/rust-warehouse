@@ -350,6 +350,46 @@ fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
     wait_for_keypress(vec![KeyCode::Esc]);
 }
 
+fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
+    crossterm::execute!(
+        stdout,
+        Clear(ClearType::All),
+        MoveTo(0,0),
+        Print("Items in the Warehouse close to expiration (<3 days)"),
+        MoveToNextLine(1),
+        Print("Press esc when finished"),
+        MoveToNextLine(1),
+    ).unwrap();
+
+    let date_limit = UtcDateTime::now().date() + Duration::days(3);
+    let format = format_description::parse("[year]-[month]-[day]").unwrap();
+
+    for (_, vec_item) in warehouse.get_sorted_list().iter() {
+
+        let vec_item = vec_item.into_iter().filter(|(item, _)| {
+            match item.get_expiration_date() {
+                None => false,
+                Some(date) => date < date_limit
+            }
+        });
+
+        for (item, idx) in vec_item {
+                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+                let (id, name, quantity, quality, size) = item.fields_to_string();
+                let expiration_date = item.get_expiration_date().unwrap().format(&format).unwrap(); //TODO: Input validation
+                crossterm::execute!(
+                    stdout,
+                    MoveToNextLine(1),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    MoveToNextLine(1),
+                    Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}, Expiration Date: {expiration_date}")),
+                ).unwrap();
+        }
+    }
+
+    wait_for_keypress(vec![KeyCode::Esc]);
+}
+
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::Main.render(stdout);
 
@@ -382,7 +422,10 @@ pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
                         display_sorted_items(stdout, warehouse);
                         Menu::Main.render(stdout);
                     },
-                    KeyCode::Char('7') => todo!(),
+                    KeyCode::Char('7') => {
+                        display_items_near_expiration(stdout, warehouse);
+                        Menu::Main.render(stdout);
+                    },
                     KeyCode::Char('q') | KeyCode::Esc => return,
                     _ => {}
                 }
