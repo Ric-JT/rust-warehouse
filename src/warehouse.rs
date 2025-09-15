@@ -1,6 +1,6 @@
 use time::{UtcDateTime, Date};
 
-use std::collections::{HashMap, hash_map::Entry};
+use std::collections::{HashMap, hash_map::Entry as HashEntry, BTreeMap, btree_map::Entry as BTreeEntry};
 use std::rc::Rc;
 use std::cell::RefCell;
 
@@ -210,6 +210,7 @@ pub struct Warehouse {
     layout: Vec<Row>, // Row -> Vec<Shelf> -> Vec<Level> -> Vec<Zone> -> Option<Rc<RefCell<Item>>>
     by_id: HashMap<ItemId, Vec<(ItemRef,usize)>>,
     by_name: HashMap<String, Vec<(ItemRef,usize)>>,
+    sorted_name: BTreeMap<String, Vec<(ItemRef,usize)>>,
     rr: usize, // Last index for round robin allocation
 }
 
@@ -227,6 +228,7 @@ impl Warehouse {
             layout: rows,
             by_id: HashMap::new(),
             by_name: HashMap::new(),
+            sorted_name: BTreeMap::new(),
             rr: 0,
         }
     }
@@ -286,7 +288,7 @@ impl Warehouse {
 
     pub fn add_item(&mut self, new_item: Item, coords: WarehouseCoords) {
         let id = new_item.id;
-        let name = new_item.name.clone();
+        let name = new_item.name.clone().to_ascii_lowercase();
         let item_size = new_item.get_item_size();
         let flattened_coord = coords.to_flattened();
 
@@ -297,8 +299,10 @@ impl Warehouse {
             self.layout[r][s][l][z] = Some(itemref.clone());
         }
 
-        self.by_id.entry(id).or_default().push((itemref.clone(),flattened_coord));
-        self.by_name.entry(name.to_ascii_lowercase()).or_default().push((itemref,flattened_coord));
+        self.sorted_name.entry(name.clone()).or_default().push((itemref.clone(), flattened_coord));
+
+        self.by_id.entry(id).or_default().push((itemref.clone(), flattened_coord));
+        self.by_name.entry(name).or_default().push((itemref, flattened_coord)); 
     }
 
     pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<(ItemRef, usize)>> {
@@ -334,7 +338,9 @@ impl Warehouse {
                     }
                 }
 
-                if let Entry::Occupied(entry) = self.by_id.entry(id).and_modify(|v| {
+                let name = name.to_ascii_lowercase();
+
+                if let BTreeEntry::Occupied(entry) = self.sorted_name.entry(name.clone()).and_modify(|v| {
                     v.retain(| (_, idx) | {*idx != flattened_coords});
                 }) {
                     if entry.get().is_empty() {
@@ -342,7 +348,15 @@ impl Warehouse {
                     }
                 };
 
-                if let Entry::Occupied(entry) = self.by_name.entry(name.to_ascii_lowercase()).and_modify(|v| {
+                if let HashEntry::Occupied(entry) = self.by_id.entry(id).and_modify(|v| {
+                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                }) {
+                    if entry.get().is_empty() {
+                        entry.remove_entry();
+                    }
+                };
+
+                if let HashEntry::Occupied(entry) = self.by_name.entry(name).and_modify(|v| {
                     v.retain(| (_, idx) | {*idx != flattened_coords});
                 }) {
                     if entry.get().is_empty() {
@@ -351,5 +365,9 @@ impl Warehouse {
                 };
             }
         }
+    }
+
+    pub fn get_sorted_list(&self) -> &BTreeMap<String, Vec<(ItemRef,usize)>> {
+       &self.sorted_name
     }
 }
