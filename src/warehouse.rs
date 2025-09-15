@@ -8,8 +8,129 @@ const MAX_ROWS: usize = 5;
 const MAX_SHELVES: usize = 5;
 const MAX_LEVELS: usize = 5;
 const MAX_ZONES: usize = 5;
+const WAREHOUSE_SIZE: usize = MAX_ROWS * MAX_SHELVES * MAX_LEVELS * MAX_ZONES;
 
 type ItemId = u32;
+
+#[derive(Clone,Copy)]
+pub struct WarehouseCoords{r: usize, s: usize, l: usize, z: usize}
+
+impl WarehouseCoords {
+    fn new() -> Self {
+        Self { r: 0, s: 0, l: 0, z: 0 }
+    }
+
+    fn from(r: usize, s: usize, l: usize, z: usize) -> Self {
+        Self { r, s, l, z }
+    }
+
+    fn from_flattened(index: usize) -> Self {
+        let mut idx = index;
+        let z  = idx % MAX_ZONES;
+        idx /= MAX_ZONES;
+        let l = idx % MAX_LEVELS;
+        idx /= MAX_LEVELS;
+        let s = idx % MAX_SHELVES;
+        idx /= MAX_SHELVES;
+        let r = idx;
+
+        Self::from(r, s, l, z)
+    }
+
+    fn to_flattened(&self) -> usize {
+        let mut idx = 0;
+        idx += self.r * MAX_SHELVES * MAX_LEVELS * MAX_ZONES;
+        idx += self.s * MAX_LEVELS * MAX_ZONES;
+        idx += self.l * MAX_ZONES;
+        idx += self.z;
+
+        idx
+    }
+}
+
+struct WarehouseCoordsIter {
+    coords: WarehouseCoords,
+    left: usize,
+    max_level: usize,
+    level_extra_skip: usize,
+    max_zone: usize,
+    zone_extra_skip: usize,
+}
+
+impl WarehouseCoordsIter {
+    fn new() -> Self {
+        Self {
+            coords: WarehouseCoords::new(),
+            left: WAREHOUSE_SIZE,
+            max_level: MAX_LEVELS,
+            level_extra_skip: 0,
+            max_zone: MAX_ZONES,
+            zone_extra_skip: 0,
+        }
+    }
+
+    fn from(coords: WarehouseCoords) -> Self {
+        Self {
+            coords,
+            left: WAREHOUSE_SIZE,
+            max_level: MAX_LEVELS,
+            level_extra_skip: 0,
+            max_zone: MAX_ZONES,
+            zone_extra_skip: 0,
+        }
+    }
+
+    fn from_flattened(index: usize) -> Self {
+        let coords = WarehouseCoords::from_flattened(index);
+
+        Self::from(coords)
+    }
+
+    fn for_oversized(&mut self, item_size: usize) {
+        self.zone_extra_skip = item_size - 1;
+
+        self.max_zone = MAX_ZONES - self.zone_extra_skip;
+    }
+
+    fn for_fragile(&mut self, max_level: usize) {
+        self.level_extra_skip = (MAX_LEVELS - max_level) * MAX_ZONES;
+
+        self.max_level = max_level;
+    }
+}
+
+impl Iterator for WarehouseCoordsIter {
+    type Item = WarehouseCoords;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.left == 0 { return None };
+
+        let current = self.coords;
+
+        self.left -= 1;
+
+        self.coords.z += 1;
+        if self.coords.z >= self.max_zone {
+            self.left -= self.zone_extra_skip;
+            self.coords.z = 0;
+            self.coords.l += 1;
+            if self.coords.l >= self.max_level {
+                self.left -= self.level_extra_skip;
+                self.coords.l = 0;
+                self.coords.s += 1;
+                if self.coords.s >= MAX_SHELVES {
+                    self.coords.s = 0;
+                    self.coords.r += 1;
+                    if self.coords.r >= MAX_ROWS {
+                        self.coords.r = 0;
+                    }
+                }
+            }
+        }
+
+        Some(current)
+    }
+}
 
 pub enum Quality {
     Normal,
