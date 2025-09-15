@@ -161,7 +161,7 @@ impl Item {
     }
 }
 
-type ItemRef = Rc<RefCell<Item>>;
+type ItemRef = Rc<Item>;
 
 type Zone = Option<ItemRef>;
 
@@ -178,9 +178,9 @@ pub enum AllocationStrategy{
 
 pub struct Warehouse {
     layout: Vec<Row>, // Row -> Vec<Shelf> -> Vec<Level> -> Vec<Zone> -> Option<Rc<RefCell<Item>>>
-    by_id: HashMap<ItemId, Vec<ItemRef>>,
-    by_name: HashMap<String, Vec<ItemRef>>,
-    rr: u32, // Last index for round robin allocation
+    by_id: HashMap<ItemId, Vec<(ItemRef,usize)>>,
+    by_name: HashMap<String, Vec<(ItemRef,usize)>>,
+    rr: usize, // Last index for round robin allocation
 }
 
 impl Warehouse {
