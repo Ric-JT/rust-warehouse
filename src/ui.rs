@@ -79,6 +79,7 @@ enum Menu{
     Main,
     NewItem,
     SearchItem,
+    RemoveItem,
 }
 
 impl Menu {
@@ -139,6 +140,18 @@ impl Menu {
                     Print("Fill in the information, or press esc to cancel"),
                     MoveToNextLine(2),
                     Print("    : "), //cursor at (6,3)
+                ).unwrap();
+            }
+            Self::RemoveItem => {
+                crossterm::execute!(
+                    stdout,
+                    Clear(ClearType::All),
+                    MoveTo(0,0),
+                    Print("Remove Item"),
+                    MoveToNextLine(1),
+                    Print("Fill in the information, or press esc to cancel"),
+                    MoveToNextLine(2),
+                    Print("Flattened Index: "), //cursor at (17,3)
                 ).unwrap();
             }
         }
@@ -287,6 +300,21 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
     wait_for_keypress(vec![KeyCode::Esc]);
 }
 
+fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) {
+    Menu::RemoveItem.render(stdout);
+
+    let input = input_echo(stdout, 17, 3, &InputType::Number);
+
+    match input {
+        None => panic!(),
+        Some(input) => {
+            let input = input.parse().unwrap();
+            let coords = WarehouseCoords::from_flattened(input);
+            warehouse.remove_item(coords);
+        }
+    }
+}
+
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::Main.render(stdout);
 
@@ -302,7 +330,10 @@ pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
                         allocate_new_item(stdout, warehouse, AllocationStrategy::RR);
                         Menu::Main.render(stdout);
                     }
-                    KeyCode::Char('3') => todo!(),
+                    KeyCode::Char('3') => {
+                        remove_item(stdout, warehouse);
+                        Menu::Main.render(stdout);
+                    },
                     KeyCode::Char('4') => {
                         search_item(stdout, warehouse, SearchType::ID);
                         Menu::Main.render(stdout);
