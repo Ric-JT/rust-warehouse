@@ -5,4 +5,4 @@ edition = "2024"
 
 [dependencies]
 crossterm = "0.29.0"
-time = "0.3.43"
+time = { version = "0.3.43", features = ["macros","parsing","formatting"] }
