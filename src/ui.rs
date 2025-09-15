@@ -315,6 +315,34 @@ fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     }
 }
 
+fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
+    crossterm::execute!(
+        stdout,
+        Clear(ClearType::All),
+        MoveTo(0,0),
+        Print("Sorted List of Items in the Warehouse"),
+        MoveToNextLine(1),
+        Print("Press esc when finished"),
+        MoveToNextLine(1),
+    ).unwrap();
+
+    for (_, vec_item) in warehouse.get_sorted_list().iter() {
+        for (item, idx) in vec_item {
+                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+                let (id, name, quantity, quality, size) = item.fields_to_string();
+                crossterm::execute!(
+                    stdout,
+                    MoveToNextLine(1),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    MoveToNextLine(1),
+                    Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}")),
+                ).unwrap();
+        }
+    }
+
+    wait_for_keypress(vec![KeyCode::Esc]);
+}
+
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::Main.render(stdout);
 
@@ -343,7 +371,10 @@ pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
                         Menu::Main.render(stdout);
                     },
 
-                    KeyCode::Char('6') => todo!(),
+                    KeyCode::Char('6') => {
+                        display_sorted_items(stdout, warehouse);
+                        Menu::Main.render(stdout);
+                    },
                     KeyCode::Char('7') => todo!(),
                     KeyCode::Char('q') | KeyCode::Esc => return,
                     _ => {}
