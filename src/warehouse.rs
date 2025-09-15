@@ -232,6 +232,11 @@ impl Warehouse {
         &self.layout[r][s][l][z]
     }
 
+    fn get_mut(&mut self, coords: WarehouseCoords) -> &mut Zone {
+        let WarehouseCoords { r, s, l, z } = coords;
+        &mut self.layout[r][s][l][z]
+    }
+
     fn check_empty(&self, coords: WarehouseCoords) -> bool {
         self.get(coords).is_none()
     }
