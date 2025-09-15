@@ -2,7 +2,7 @@ use std::io::{Stdout};
 
 use crate::warehouse::{AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
 
-use time::{UtcDateTime, Date};
+use time::{macros::format_description, Date, UtcDateTime, Duration, format_description};
 use crossterm::{
     terminal::{self, Clear, ClearType},
     event::{read, Event, KeyCode, KeyEventKind},
@@ -204,7 +204,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
                         MoveTo(0,7),
                         Print("Max Level of Fragile Item: "),
                         MoveToNextLine(1),
-                        Print("Expiration Date: (WIP)")
+                        Print("Expiration Date (YYYY-MM-DD): ")
                     ).unwrap();
 
                     let max_level = match input_echo(stdout, 27, 7, &InputType::Number) {
@@ -212,9 +212,16 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
                         None => todo!(),
                     };
 
+                    let date = match input_echo(stdout, 30, 8, &InputType::SignedNumber) {
+                        Some(input) => {
+                            Date::parse(&input, format_description!("[year]-[month]-[day]")).unwrap() //TODO: Handle error from user input
+                        },
+                        None => todo!(),
+                    };
+
                     break Quality::Fragile {
                         max_level,
-                        date: UtcDateTime::now().date(), // TODO: Add logic to ask for expiration date
+                        date,
                     }
                 }
                 _ => {}
