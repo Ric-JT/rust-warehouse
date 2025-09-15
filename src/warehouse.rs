@@ -24,7 +24,7 @@ impl WarehouseCoords {
         Self { r, s, l, z }
     }
 
-    fn from_flattened(index: usize) -> Self {
+    pub fn from_flattened(index: usize) -> Self {
         let mut idx = index;
         let z  = idx % MAX_ZONES;
         idx /= MAX_ZONES;
