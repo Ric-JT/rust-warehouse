@@ -298,7 +298,7 @@ impl Warehouse {
         }
 
         self.by_id.entry(id).or_default().push((itemref.clone(),flattened_coord));
-        self.by_name.entry(name).or_default().push((itemref,flattened_coord));
+        self.by_name.entry(name.to_ascii_lowercase()).or_default().push((itemref,flattened_coord));
     }
 
     pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<(ItemRef, usize)>> {
@@ -308,7 +308,7 @@ impl Warehouse {
                 self.by_id.get(&query)
             },
             SearchType::Name => {
-                self.by_name.get(&query)
+                self.by_name.get(&query.to_ascii_lowercase())
             },
         }
     }
@@ -342,7 +342,7 @@ impl Warehouse {
                     }
                 };
 
-                if let Entry::Occupied(entry) = self.by_name.entry(name).and_modify(|v| {
+                if let Entry::Occupied(entry) = self.by_name.entry(name.to_ascii_lowercase()).and_modify(|v| {
                     v.retain(| (_, idx) | {*idx != flattened_coords});
                 }) {
                     if entry.get().is_empty() {
