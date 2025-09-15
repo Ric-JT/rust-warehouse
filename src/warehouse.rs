@@ -1,6 +1,6 @@
 use time::{UtcDateTime, Date};
 
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map::Entry};
 use std::rc::Rc;
 use std::cell::RefCell;
 
@@ -310,6 +310,46 @@ impl Warehouse {
             SearchType::Name => {
                 self.by_name.get(&query)
             },
+        }
+    }
+
+    pub fn remove_item(&mut self, coords: WarehouseCoords) {
+        if self.check_empty(coords) { todo!() } // Item doesn't exist, can't remove
+        let zone = self.get_mut(coords);
+
+        match zone {
+            None => todo!(),
+            Some(item) => {
+                let (id, name) = item.id_name();
+                let item_size = item.get_item_size();
+                let flattened_coords = coords.to_flattened();
+
+                if item_size == 1 {
+                    *zone = None;
+                }
+                else {
+                    for coord in WarehouseCoordsIter::from(coords).take(item_size) {
+                        let mut zone = self.get_mut(coord);
+                        *zone = None;
+                    }
+                }
+
+                if let Entry::Occupied(entry) = self.by_id.entry(id).and_modify(|v| {
+                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                }) {
+                    if entry.get().is_empty() {
+                        entry.remove_entry();
+                    }
+                };
+
+                if let Entry::Occupied(entry) = self.by_name.entry(name).and_modify(|v| {
+                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                }) {
+                    if entry.get().is_empty() {
+                        entry.remove_entry();
+                    }
+                };
+            }
         }
     }
 }
