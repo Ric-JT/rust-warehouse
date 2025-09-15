@@ -329,7 +329,7 @@ impl Warehouse {
                 }
                 else {
                     for coord in WarehouseCoordsIter::from(coords).take(item_size) {
-                        let mut zone = self.get_mut(coord);
+                        let zone = self.get_mut(coord);
                         *zone = None;
                     }
                 }
