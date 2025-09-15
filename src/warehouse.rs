@@ -255,4 +255,21 @@ impl Warehouse {
 
         None
     }
+
+    pub fn add_item(&mut self, new_item: Item, coords: WarehouseCoords) {
+        let id = new_item.id;
+        let name = new_item.name.clone();
+        let item_size = new_item.get_item_size();
+        let flattened_coord = coords.to_flattened();
+
+        let itemref = Rc::new(new_item);
+
+        for coord in WarehouseCoordsIter::from(coords).take(item_size) {
+            let WarehouseCoords {r, s, l, z} = coord;
+            self.layout[r][s][l][z] = Some(itemref.clone());
+        }
+
+        self.by_id.entry(id).or_default().push((itemref.clone(),flattened_coord));
+        self.by_name.entry(name).or_default().push((itemref,flattened_coord));
+    }
 }

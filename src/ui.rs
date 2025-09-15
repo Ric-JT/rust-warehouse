@@ -191,6 +191,11 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
 
 fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
     let new_item = new_item_menu(stdout);
+
+    let coords = warehouse.find_valid_spot(&new_item, strategy);
+
+    if coords.is_none() { todo!() }
+    else { warehouse.add_item(new_item, coords.unwrap()); }
 }
 
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
