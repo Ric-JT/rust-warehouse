@@ -64,6 +64,17 @@ fn input_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType
     result
 }
 
+fn wait_for_keypress(valid_keys: Vec<KeyCode>) {
+    loop {
+        match read().unwrap() {
+            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
+                if valid_keys.contains(&key_event.code) { return }
+            }
+            _ => {}
+        }
+    }
+}
+
 enum Menu{
     Main,
     NewItem,
