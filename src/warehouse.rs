@@ -2,7 +2,6 @@ use time::{UtcDateTime, Date};
 
 use std::collections::{HashMap, hash_map::Entry as HashEntry, BTreeMap, btree_map::Entry as BTreeEntry};
 use std::rc::Rc;
-use std::cell::RefCell;
 
 const MAX_ROWS: usize = 5;
 const MAX_SHELVES: usize = 5;
@@ -35,11 +34,6 @@ impl WarehouseCoords {
         let r = idx;
 
         Self::from(r, s, l, z)
-    }
-
-    pub fn tuple_from_flattened(index: usize) -> (usize, usize, usize, usize) {
-        let WarehouseCoords { r, s, l, z } = WarehouseCoords::from_flattened(index);
-        (r, s, l, z)
     }
 
     fn to_flattened(&self) -> usize {
