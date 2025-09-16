@@ -10,6 +10,32 @@ use crossterm::{
     cursor::{Show, Hide, MoveTo, MoveToNextLine, DisableBlinking, EnableBlinking},
 };
 
+enum Warning{
+    UserCancel,
+    WarehouseFull,
+}
+
+impl Warning {
+    fn render(self, stdout: &mut Stdout) {
+        let warning = match self {
+            Warning::UserCancel => "Operation cancelled by user",
+            Warning::WarehouseFull => "Warehouse could not find a valid spot",
+        };
+
+
+        crossterm::execute!(
+            stdout,
+            Clear(ClearType::All),
+            MoveTo(0,0),
+            Print(warning),
+            MoveToNextLine(1),
+            Print("Press esc or enter to continue"),
+        ).unwrap();
+
+        wait_for_keypress(vec![KeyCode::Esc, KeyCode::Enter]);
+    }
+}
+
 enum InputType{
     Alphanumeric,
     Number,
@@ -75,7 +101,7 @@ fn wait_for_keypress(valid_keys: Vec<KeyCode>) {
     }
 }
 
-enum Menu{
+enum Menu {
     Main,
     NewItem,
     SearchItem,
@@ -158,20 +184,20 @@ impl Menu {
     }
 }
 
-fn new_item_menu(stdout: &mut Stdout) -> Item {
+fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
     Menu::NewItem.render(stdout);
 
     let id = match input_echo(stdout, 4,3,&InputType::Number) {
         Some(id) => id.parse().unwrap(),
-        None => todo!(),
+        None => return None,
     };
     let name = match input_echo(stdout, 6, 4, &InputType::Alphanumeric) {
         Some(name) => name,
-        None => todo!(),
+        None => return None,
     };
     let quantity = match input_echo(stdout, 10, 5,&InputType::Number) {
         Some(quantity) => quantity.parse().unwrap(),
-        None => todo!(),
+        None => return None,
     };
 
     crossterm::execute!(
@@ -193,7 +219,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
 
                     let item_size = match input_echo(stdout, 24,7, &InputType::Number) {
                         Some(item_size) => item_size.parse().unwrap(),
-                        None => todo!(),
+                        None => return None,
                     };
 
                     break Quality::Oversized(item_size);
@@ -209,14 +235,14 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
 
                     let max_level = match input_echo(stdout, 27, 7, &InputType::Number) {
                         Some(max_level) => max_level.parse().unwrap(),
-                        None => todo!(),
+                        None => return None,
                     };
 
                     let date = match input_echo(stdout, 30, 8, &InputType::SignedNumber) {
                         Some(input) => {
                             Date::parse(&input, &Iso8601::DATE).unwrap() //TODO: Handle error from user input
                         },
-                        None => todo!(),
+                        None => return None,
                     };
 
                     break Quality::Fragile {
@@ -230,15 +256,24 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
         }
     };
 
-    Item::new(id, name, quantity, quality)
+    Some(Item::new(id, name, quantity, quality))
 }
 
 fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
-    let new_item = new_item_menu(stdout);
+    let new_item = match new_item_menu(stdout) {
+        Some(item) => item,
+        None => {
+            Warning::UserCancel.render(stdout);
+            return;
+        }
+    };
 
     let coords = warehouse.find_valid_spot(&new_item, strategy);
 
-    if coords.is_none() { todo!() }
+    if coords.is_none() {
+        Warning::WarehouseFull.render(stdout);
+        return;
+    }
     else { warehouse.add_item(new_item, coords.unwrap()); }
 }
 
@@ -270,7 +305,10 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
         },
     };
 
-    if query.is_none() { todo!() }
+    if query.is_none() {
+        Warning::UserCancel.render(stdout);
+        return
+    }
     
     let query = query.unwrap();
 
@@ -364,7 +402,10 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         Some(input) => {
             Date::parse(&input, &Iso8601::DATE).unwrap() + Duration::days(3) //TODO: Handle error from user input
         },
-        None => todo!(),
+        None => {
+            Warning::UserCancel.render(stdout);
+            return
+        },
     };
 
     crossterm::execute!(stdout, MoveToNextLine(2)).unwrap();
