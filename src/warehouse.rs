@@ -260,9 +260,12 @@ impl Warehouse {
         if difference == 0 { return self.check_empty(coords); }
 
         let WarehouseCoords { r, s, l, z } = coords;
-        let aux = &self.layout[r][s][l][z..z+difference];
-        for check in aux {
-            if check.is_some() {return false}
+        let last_z = z + difference;
+
+        if last_z >= MAX_ZONES { return false }
+
+        for check in &self.layout[r][s][l][z..last_z] {
+            if check.is_some() { return false }
         }
 
         true
