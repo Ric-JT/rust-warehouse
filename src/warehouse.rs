@@ -283,12 +283,11 @@ impl Warehouse {
     }
 
     pub fn find_valid_spot(&mut self, item: &Item, strategy: AllocationStrategy) -> Option<WarehouseCoords> {
-        let start_index = match strategy {
-            AllocationStrategy::First => 0,
-            AllocationStrategy::RR => self.rr,
+        let mut coord_iter = match strategy {
+            AllocationStrategy::First => WarehouseCoordsIter::new(),
+            AllocationStrategy::RR => WarehouseCoordsIter::from_flattened(self.rr),
         };
 
-        let mut coord_iter = WarehouseCoordsIter::from_flattened(start_index);
         let item_size = item.get_item_size();
 
         if item_size > MAX_ZONES { return None }
