@@ -71,7 +71,10 @@ fn input_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType
             Event::Key(key_event) if key_event.kind == KeyEventKind::Press => match key_event.code {
                 KeyCode::Char(c) if input_type.accepts(c) => input.push(c),
                 KeyCode::Backspace => { input.pop(); },
-                KeyCode::Enter => break Some(input),
+                KeyCode::Enter => {
+                    if input.is_empty() { break None }
+                    else { break Some(input) }
+                }
                 KeyCode::Esc => break None,
                 _ => {}
             }
