@@ -355,13 +355,19 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         stdout,
         Clear(ClearType::All),
         MoveTo(0,0),
-        Print("Items in the Warehouse close to expiration (<3 days)"),
+        Print("Date to check for items close to expiration (<3 days): "), //cursor at (55,0)
         MoveToNextLine(1),
         Print("Press esc when finished"),
-        MoveToNextLine(1),
     ).unwrap();
 
-    let date_limit = UtcDateTime::now().date() + Duration::days(3);
+    let date_limit = match input_echo(stdout, 55, 0, &InputType::SignedNumber) {
+        Some(input) => {
+            Date::parse(&input, &Iso8601::DATE).unwrap() + Duration::days(3) //TODO: Handle error from user input
+        },
+        None => todo!(),
+    };
+
+    crossterm::execute!(stdout, MoveToNextLine(2)).unwrap();
 
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
 
