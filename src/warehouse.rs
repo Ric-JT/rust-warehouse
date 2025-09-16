@@ -288,7 +288,7 @@ impl Warehouse {
 
         for coords in coord_iter {
             if self.check_empty_with_size(coords, item_size) { 
-                if let AllocationStrategy::RR = strategy { self.rr = coords.to_flattened() }
+                if let AllocationStrategy::RR = strategy { self.rr = coords.to_flattened() + item_size }
                 return Some(coords)
             };
         };
