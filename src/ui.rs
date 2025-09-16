@@ -10,8 +10,31 @@ use crossterm::{
     cursor::{Show, Hide, MoveTo, MoveToNextLine, DisableBlinking, EnableBlinking},
 };
 
-const WARN_USER_CANCEL: &str = "Operation cancelled by user";
-const WARN_NO_SPOT: &str = "Warehouse could not find a valid spot";
+enum Warning{
+    UserCancel,
+    WarehouseFull,
+}
+
+impl Warning {
+    fn render(self, stdout: &mut Stdout) {
+        let warning = match self {
+            Warning::UserCancel => "Operation cancelled by user",
+            Warning::WarehouseFull => "Warehouse could not find a valid spot",
+        };
+
+
+        crossterm::execute!(
+            stdout,
+            Clear(ClearType::All),
+            MoveTo(0,0),
+            Print(warning),
+            MoveToNextLine(1),
+            Print("Press esc or enter to continue"),
+        ).unwrap();
+
+        wait_for_keypress(vec![KeyCode::Esc, KeyCode::Enter]);
+    }
+}
 
 enum InputType{
     Alphanumeric,
@@ -78,15 +101,14 @@ fn wait_for_keypress(valid_keys: Vec<KeyCode>) {
     }
 }
 
-enum Menu<'a>{
+enum Menu {
     Main,
     NewItem,
     SearchItem,
     RemoveItem,
-    Warning(&'a str),
 }
 
-impl Menu<'_> {
+impl Menu {
     fn render(self, stdout: &mut Stdout) {
         match self {
             Self::Main => {
@@ -157,18 +179,6 @@ impl Menu<'_> {
                     MoveToNextLine(2),
                     Print("Flattened Index: "), //cursor at (17,3)
                 ).unwrap();
-            }
-            Self::Warning(s) => {
-                crossterm::execute!(
-                    stdout,
-                    Clear(ClearType::All),
-                    MoveTo(0,0),
-                    Print(s),
-                    MoveToNextLine(1),
-                    Print("Press esc or enter to continue"),
-                ).unwrap();
-
-                wait_for_keypress(vec![KeyCode::Esc, KeyCode::Enter]);
             }
         }
     }
@@ -253,7 +263,7 @@ fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: A
     let new_item = match new_item_menu(stdout) {
         Some(item) => item,
         None => {
-            Menu::Warning(WARN_USER_CANCEL).render(stdout);
+            Warning::UserCancel.render(stdout);
             return;
         }
     };
@@ -261,7 +271,7 @@ fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: A
     let coords = warehouse.find_valid_spot(&new_item, strategy);
 
     if coords.is_none() {
-        Menu::Warning(WARN_NO_SPOT).render(stdout);
+        Warning::WarehouseFull.render(stdout);
         return;
     }
     else { warehouse.add_item(new_item, coords.unwrap()); }
@@ -296,7 +306,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
     };
 
     if query.is_none() {
-        Menu::Warning(WARN_USER_CANCEL).render(stdout);
+        Warning::UserCancel.render(stdout);
         return
     }
     
@@ -393,7 +403,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
             Date::parse(&input, &Iso8601::DATE).unwrap() + Duration::days(3) //TODO: Handle error from user input
         },
         None => {
-            Menu::Warning(WARN_USER_CANCEL).render(stdout);
+            Warning::UserCancel.render(stdout);
             return
         },
     };
