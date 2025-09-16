@@ -280,6 +280,8 @@ impl Warehouse {
         let mut coord_iter = WarehouseCoordsIter::from_flattened(start_index);
         let item_size = item.get_item_size();
 
+        if item_size > MAX_ZONES { return None }
+
         match item.quality {
             Quality::Normal => {},
             Quality::Oversized(..) => { coord_iter.for_oversized(item_size); },
