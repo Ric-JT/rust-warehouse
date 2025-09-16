@@ -2,9 +2,9 @@ use std::io::{Stdout};
 
 use crate::warehouse::{AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
 
-use time::{Date, UtcDateTime, Duration, format_description::well_known::Iso8601};
+use time::{Date, Duration, format_description::well_known::Iso8601};
 use crossterm::{
-    terminal::{self, Clear, ClearType},
+    terminal::{Clear, ClearType},
     event::{read, Event, KeyCode, KeyEventKind},
     style::Print,
     cursor::{Show, Hide, MoveTo, MoveToNextLine, DisableBlinking, EnableBlinking},
