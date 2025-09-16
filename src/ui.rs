@@ -2,7 +2,7 @@ use std::io::{Stdout};
 
 use crate::warehouse::{AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
 
-use time::{macros::format_description, Date, UtcDateTime, Duration, format_description};
+use time::{Date, UtcDateTime, Duration, format_description::well_known::Iso8601};
 use crossterm::{
     terminal::{self, Clear, ClearType},
     event::{read, Event, KeyCode, KeyEventKind},
@@ -214,7 +214,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Item {
 
                     let date = match input_echo(stdout, 30, 8, &InputType::SignedNumber) {
                         Some(input) => {
-                            Date::parse(&input, format_description!("[year]-[month]-[day]")).unwrap() //TODO: Handle error from user input
+                            Date::parse(&input, &Iso8601::DATE).unwrap() //TODO: Handle error from user input
                         },
                         None => todo!(),
                     };
@@ -362,7 +362,6 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
     ).unwrap();
 
     let date_limit = UtcDateTime::now().date() + Duration::days(3);
-    let format = format_description::parse("[year]-[month]-[day]").unwrap();
 
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
 
@@ -376,7 +375,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         for (item, idx) in vec_item {
                 let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
                 let (id, name, quantity, quality, size) = item.fields_to_string();
-                let expiration_date = item.get_expiration_date().unwrap().format(&format).unwrap(); //TODO: Input validation
+                let expiration_date = item.get_expiration_date().unwrap().format(&Iso8601::DATE).unwrap(); //TODO: Input validation
                 crossterm::execute!(
                     stdout,
                     MoveToNextLine(1),
