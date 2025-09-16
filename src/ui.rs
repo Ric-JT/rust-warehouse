@@ -14,6 +14,7 @@ enum Warning{
     UserCancel,
     WarehouseFull,
     DateInputError,
+    UnexistentItem
 }
 
 impl Warning {
@@ -21,7 +22,8 @@ impl Warning {
         let warning = match self {
             Warning::UserCancel => "Operation cancelled by user",
             Warning::WarehouseFull => "Warehouse could not find a valid spot",
-            Warning::DateInputError => "Error in date input"
+            Warning::DateInputError => "Error in date input",
+            Warning::UnexistentItem => "Tried to remove item that doesn't exist",
         };
 
 
@@ -363,7 +365,9 @@ fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) {
         Some(input) => {
             let input = input.parse().unwrap();
             let coords = WarehouseCoords::from_flattened(input);
-            warehouse.remove_item(coords);
+            if let None = warehouse.remove_item(coords) {
+                Warning::UnexistentItem.render(stdout)
+            }
         }
     }
 }

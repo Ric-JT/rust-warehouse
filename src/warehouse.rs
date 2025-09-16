@@ -327,13 +327,13 @@ impl Warehouse {
         }
     }
 
-    pub fn remove_item(&mut self, coords: WarehouseCoords) {
-        if self.check_empty(coords) { todo!() } // Item doesn't exist, can't remove
+    pub fn remove_item(&mut self, coords: WarehouseCoords) -> Option<Item> {
         let zone = self.get_mut(coords);
 
         match zone {
-            None => todo!(),
+            None => return None,
             Some(item) => {
+                let item = item.clone();
                 let (id, name) = item.id_name();
                 let item_size = item.get_item_size();
                 let flattened_coords = coords.to_flattened();
@@ -373,6 +373,11 @@ impl Warehouse {
                         entry.remove_entry();
                     }
                 };
+
+                match Rc::try_unwrap(item) {
+                    Err(..) => { unreachable!(); }
+                    Ok(item) => Some(item),
+                }
             }
         }
     }
