@@ -1,4 +1,4 @@
-use time::{UtcDateTime, Date};
+use time::{UtcDateTime, Date, format_description::well_known::Rfc2822};
 
 use std::collections::{HashMap, hash_map::Entry as HashEntry, BTreeMap, btree_map::Entry as BTreeEntry};
 use std::rc::Rc;
@@ -193,13 +193,13 @@ impl Item {
         (self.id, self.name.clone())
     }
 
-    pub fn fields_to_string(&self) -> (String, String, String, String, String) {
+    pub fn fields_to_string(&self) -> (String, String, String, String, String, String) {
         let quality = match self.quality {
             Quality::Normal => String::from("Normal"),
             Quality::Oversized(..) => String::from("Oversized"),
             Quality::Fragile{..} => String::from("Fragile"),
         };
-        (self.id.to_string(), self.name.clone(), self.quantity.to_string(), quality, self.get_item_size().to_string())
+        (self.id.to_string(), self.name.clone(), self.quantity.to_string(), quality, self.get_item_size().to_string(), self.timestamp.format(&Rfc2822).unwrap())
     }
 
     pub fn get_expiration_date(&self) -> Option<Date> {

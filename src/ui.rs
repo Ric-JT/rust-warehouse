@@ -347,11 +347,11 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
         Some(results) => {
             for result in results {
                 let ( r, s, l, z ) = result.get_coords_tuple().unwrap();
-                let (id, name, quantity, quality, size) = result.fields_to_string();
+                let (id, name, quantity, quality, size, timestamp) = result.fields_to_string();
                 crossterm::execute!(
                     stdout,
                     MoveToNextLine(1),
-                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}, Timestamp: {timestamp}")),
                     MoveToNextLine(1),
                     Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}")),
                 ).unwrap();
@@ -393,11 +393,11 @@ fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
         for item in vec_item {
                 let (r, s, l, z) = item.get_coords_tuple().unwrap();
-                let (id, name, quantity, quality, size) = item.fields_to_string();
+                let (id, name, quantity, quality, size, timestamp) = item.fields_to_string();
                 crossterm::execute!(
                     stdout,
                     MoveToNextLine(1),
-                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}, Timestamp: {timestamp}")),
                     MoveToNextLine(1),
                     Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}")),
                 ).unwrap();
@@ -446,12 +446,12 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
 
         for item in vec_item {
                 let (r, s, l, z) = item.get_coords_tuple().unwrap();
-                let (id, name, quantity, quality, size) = item.fields_to_string();
+                let (id, name, quantity, quality, size, timestamp) = item.fields_to_string();
                 let expiration_date = item.get_expiration_date().unwrap().format(&Iso8601::DATE).unwrap();
                 crossterm::execute!(
                     stdout,
                     MoveToNextLine(1),
-                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}")),
+                    Print(format!("ID: {id}, Name: {name}, Quantity: {quantity}, Quality: {quality}, Size: {size}, Timestamp: {timestamp}")),
                     MoveToNextLine(1),
                     Print(format!("Row: {r}, Shelf: {s}, Level: {l}, Zone: {z}, Expiration Date: {expiration_date}")),
                 ).unwrap();
