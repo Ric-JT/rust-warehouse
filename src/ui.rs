@@ -273,7 +273,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
 }
 
 fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
-    let new_item = match new_item_menu(stdout) {
+    let mut new_item = match new_item_menu(stdout) {
         Some(item) => item,
         None => {
             Warning::UserCancel.render(stdout);
@@ -281,13 +281,16 @@ fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: A
         }
     };
 
-    let coords = warehouse.find_valid_spot(&new_item, strategy);
-
-    if coords.is_none() {
-        Warning::WarehouseFull.render(stdout);
-        return;
+    match warehouse.find_valid_spot(&new_item, strategy) {
+        None => {
+            Warning::WarehouseFull.render(stdout);
+            return;
+        },
+        Some(coords) => {
+            new_item.set_coords(coords);
+            warehouse.add_item(new_item);
+        }
     }
-    else { warehouse.add_item(new_item, coords.unwrap()); }
 }
 
 fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchType) {
@@ -341,8 +344,8 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
             ).unwrap();
         },
         Some(results) => {
-            for (result, idx) in results {
-                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+            for result in results {
+                let ( r, s, l, z ) = result.get_coords_tuple().unwrap();
                 let (id, name, quantity, quality, size) = result.fields_to_string();
                 crossterm::execute!(
                     stdout,
@@ -387,8 +390,8 @@ fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
     ).unwrap();
 
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
-        for (item, idx) in vec_item {
-                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+        for item in vec_item {
+                let (r, s, l, z) = item.get_coords_tuple().unwrap();
                 let (id, name, quantity, quality, size) = item.fields_to_string();
                 crossterm::execute!(
                     stdout,
@@ -433,15 +436,15 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
 
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
 
-        let vec_item = vec_item.into_iter().filter(|(item, _)| {
+        let vec_item = vec_item.into_iter().filter(|item| {
             match item.get_expiration_date() {
                 None => false,
                 Some(date) => date < date_limit
             }
         });
 
-        for (item, idx) in vec_item {
-                let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
+        for item in vec_item {
+                let (r, s, l, z) = item.get_coords_tuple().unwrap();
                 let (id, name, quantity, quality, size) = item.fields_to_string();
                 let expiration_date = item.get_expiration_date().unwrap().format(&Iso8601::DATE).unwrap();
                 crossterm::execute!(

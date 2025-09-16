@@ -152,6 +152,7 @@ pub struct Item {
     quantity: u32,
     quality: Quality,
     timestamp: UtcDateTime,
+    coords: Option<WarehouseCoords>,
 }
 
 impl Item {
@@ -162,6 +163,22 @@ impl Item {
             quantity,
             quality,
             timestamp: UtcDateTime::now(),
+            coords: None,
+        }
+    }
+
+    pub fn set_coords(&mut self, coords: WarehouseCoords) {
+        self.coords = Some(coords);
+    }
+
+    pub fn get_coords(&self) -> Option<WarehouseCoords> {
+        self.coords
+    }
+
+    pub fn get_coords_tuple(&self) -> Option<(usize, usize, usize, usize)> {
+        match self.coords {
+            None => None,
+            Some(c) => Some((c.r, c.s, c.l, c.z))
         }
     }
 
@@ -215,9 +232,9 @@ pub enum SearchType{
 
 pub struct Warehouse {
     layout: Vec<Row>, // Row -> Vec<Shelf> -> Vec<Level> -> Vec<Zone> -> Option<Rc<RefCell<Item>>>
-    by_id: HashMap<ItemId, Vec<(ItemRef,usize)>>,
-    by_name: HashMap<String, Vec<(ItemRef,usize)>>,
-    sorted_name: BTreeMap<String, Vec<(ItemRef,usize)>>,
+    by_id: HashMap<ItemId, Vec<ItemRef>>,
+    by_name: HashMap<String, Vec<ItemRef>>,
+    sorted_name: BTreeMap<String, Vec<ItemRef>>,
     rr: usize, // Last index for round robin allocation
 }
 
@@ -298,11 +315,14 @@ impl Warehouse {
         None
     }
 
-    pub fn add_item(&mut self, new_item: Item, coords: WarehouseCoords) {
+    pub fn add_item(&mut self, new_item: Item) -> Option<WarehouseCoords> {
+        let coords = new_item.coords.unwrap();
+        let item_size = new_item.get_item_size();
+        if !self.check_empty_with_size(coords, item_size) { return None }
+
+
         let id = new_item.id;
         let name = new_item.name.clone().to_ascii_lowercase();
-        let item_size = new_item.get_item_size();
-        let flattened_coord = coords.to_flattened();
 
         let itemref = Rc::new(new_item);
 
@@ -311,13 +331,15 @@ impl Warehouse {
             self.layout[r][s][l][z] = Some(itemref.clone());
         }
 
-        self.sorted_name.entry(name.clone()).or_default().push((itemref.clone(), flattened_coord));
+        self.sorted_name.entry(name.clone()).or_default().push(itemref.clone());
 
-        self.by_id.entry(id).or_default().push((itemref.clone(), flattened_coord));
-        self.by_name.entry(name).or_default().push((itemref, flattened_coord)); 
+        self.by_id.entry(id).or_default().push(itemref.clone());
+        self.by_name.entry(name).or_default().push(itemref); 
+
+        return Some(coords)
     }
 
-    pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<(ItemRef, usize)>> {
+    pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<ItemRef>> {
         match search_type {
             SearchType::ID => {
                 let query = query.parse().unwrap();
@@ -338,7 +360,7 @@ impl Warehouse {
                 let item = item.clone();
                 let (id, name) = item.id_name();
                 let item_size = item.get_item_size();
-                let flattened_coords = coords.to_flattened();
+                let coords = item.get_coords().unwrap();
 
                 if item_size == 1 {
                     *zone = None;
@@ -353,7 +375,7 @@ impl Warehouse {
                 let name = name.to_ascii_lowercase();
 
                 if let BTreeEntry::Occupied(entry) = self.sorted_name.entry(name.clone()).and_modify(|v| {
-                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                    v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
                 }) {
                     if entry.get().is_empty() {
                         entry.remove_entry();
@@ -361,7 +383,7 @@ impl Warehouse {
                 };
 
                 if let HashEntry::Occupied(entry) = self.by_id.entry(id).and_modify(|v| {
-                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                    v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
                 }) {
                     if entry.get().is_empty() {
                         entry.remove_entry();
@@ -369,7 +391,7 @@ impl Warehouse {
                 };
 
                 if let HashEntry::Occupied(entry) = self.by_name.entry(name).and_modify(|v| {
-                    v.retain(| (_, idx) | {*idx != flattened_coords});
+                    v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
                 }) {
                     if entry.get().is_empty() {
                         entry.remove_entry();
@@ -384,7 +406,7 @@ impl Warehouse {
         }
     }
 
-    pub fn get_sorted_list(&self) -> &BTreeMap<String, Vec<(ItemRef,usize)>> {
+    pub fn get_sorted_list(&self) -> &BTreeMap<String, Vec<ItemRef>> {
        &self.sorted_name
     }
 }
