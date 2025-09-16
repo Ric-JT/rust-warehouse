@@ -84,6 +84,7 @@ fn input_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType
         crossterm::execute!(
             stdout,
             MoveTo(column, row),
+            Clear(ClearType::UntilNewLine),
             Print(&input),
         ).unwrap();
     };
