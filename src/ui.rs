@@ -13,6 +13,7 @@ use crossterm::{
 enum Warning{
     UserCancel,
     WarehouseFull,
+    DateInputError,
 }
 
 impl Warning {
@@ -20,6 +21,7 @@ impl Warning {
         let warning = match self {
             Warning::UserCancel => "Operation cancelled by user",
             Warning::WarehouseFull => "Warehouse could not find a valid spot",
+            Warning::DateInputError => "Error in date input"
         };
 
 
@@ -240,7 +242,13 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
 
                     let date = match input_echo(stdout, 30, 8, &InputType::SignedNumber) {
                         Some(input) => {
-                            Date::parse(&input, &Iso8601::DATE).unwrap() //TODO: Handle error from user input
+                            match Date::parse(&input, &Iso8601::DATE) {
+                                Ok(date) => date + Duration::days(3),
+                                Err(..) => {
+                                    Warning::DateInputError.render(stdout);
+                                    return new_item_menu(stdout);
+                                }
+                            }
                         },
                         None => return None,
                     };
@@ -400,7 +408,13 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
 
     let date_limit = match input_echo(stdout, 55, 0, &InputType::SignedNumber) {
         Some(input) => {
-            Date::parse(&input, &Iso8601::DATE).unwrap() + Duration::days(3) //TODO: Handle error from user input
+            match Date::parse(&input, &Iso8601::DATE) {
+                Ok(date) => date + Duration::days(3),
+                Err(..) => {
+                    Warning::DateInputError.render(stdout);
+                    return display_items_near_expiration(stdout, warehouse);
+                }
+            }
         },
         None => {
             Warning::UserCancel.render(stdout);
@@ -422,7 +436,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         for (item, idx) in vec_item {
                 let (r, s, l, z) = WarehouseCoords::tuple_from_flattened(*idx);
                 let (id, name, quantity, quality, size) = item.fields_to_string();
-                let expiration_date = item.get_expiration_date().unwrap().format(&Iso8601::DATE).unwrap(); //TODO: Input validation
+                let expiration_date = item.get_expiration_date().unwrap().format(&Iso8601::DATE).unwrap();
                 crossterm::execute!(
                     stdout,
                     MoveToNextLine(1),
