@@ -258,12 +258,10 @@ impl Warehouse {
     }
 
     fn check_empty_with_size(&self, coords: WarehouseCoords, item_size: usize) -> bool {
-        let difference = item_size - 1;
-
-        if difference == 0 { return self.check_empty(coords); }
+        if item_size == 1 { return self.check_empty(coords) }
 
         let WarehouseCoords { r, s, l, z } = coords;
-        let last_z = z + difference;
+        let last_z = z + item_size - 1;
 
         if last_z >= MAX_ZONES { return false }
 
