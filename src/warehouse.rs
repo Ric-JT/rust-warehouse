@@ -223,17 +223,19 @@ pub struct Warehouse {
 }
 
 impl Warehouse {
-    pub fn new() -> Self {
-        let rows = (0..MAX_ROWS).map(|_|
+    fn empty_layout() -> Vec<Vec<Vec<Vec<Option<ItemRef>>>>> {
+        (0..MAX_ROWS).map(|_| 
             (0..MAX_SHELVES).map(|_|
                 (0..MAX_LEVELS).map(|_|
-                    (0..MAX_ZONES).map(|_| None).collect())
-                .collect())
-            .collect())
-        .collect(); // creates nested Vec of Rows -> Shelves -> Levels -> Empty Zones (None)
+                    (0..MAX_ZONES).map(|_| None).collect()
+                ).collect()
+            ).collect()
+        ).collect()
+    }
 
+    pub fn new() -> Self {
         Self {
-            layout: rows,
+            layout: Self::empty_layout(),
             by_id: HashMap::new(),
             by_name: HashMap::new(),
             sorted_name: BTreeMap::new(),
