@@ -437,7 +437,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
 
     for (_, vec_item) in warehouse.get_sorted_list().iter() {
 
-        let vec_item = vec_item.into_iter().filter(|item| {
+        let vec_item = vec_item.iter().filter(|item| {
             match item.get_expiration_date() {
                 None => false,
                 Some(date) => date < date_limit
