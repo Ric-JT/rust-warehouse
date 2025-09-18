@@ -43,7 +43,7 @@ impl Warning {
 enum InputType{
     Name,
     Number,
-    SignedNumber,
+    Date,
 }
 
 impl InputType {
@@ -51,7 +51,7 @@ impl InputType {
         match &self {
             Self::Name => c.is_ascii_alphanumeric() || c == ' ',
             Self::Number => c.is_ascii_digit(),
-            Self::SignedNumber => c.is_ascii_digit() || c == '-',
+            Self::Date => c.is_ascii_digit() || c == '-',
         }
     }
 }
@@ -246,7 +246,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
                         None => return None,
                     };
 
-                    let date = match input_with_echo(stdout, 30, 8, &InputType::SignedNumber) {
+                    let date = match input_with_echo(stdout, 30, 8, &InputType::Date) {
                         Some(input) => {
                             match Date::parse(&input, &Iso8601::DATE) {
                                 Ok(date) => date + Duration::days(3),
@@ -417,7 +417,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         Print("Press esc when finished"),
     ).unwrap();
 
-    let date_limit = match input_with_echo(stdout, 55, 0, &InputType::SignedNumber) {
+    let date_limit = match input_with_echo(stdout, 55, 0, &InputType::Date) {
         Some(input) => {
             match Date::parse(&input, &Iso8601::DATE) {
                 Ok(date) => date + Duration::days(3),
