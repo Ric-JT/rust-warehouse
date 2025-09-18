@@ -41,7 +41,7 @@ impl Warning {
 }
 
 enum InputType{
-    Alphanumeric,
+    Name,
     Number,
     SignedNumber,
 }
@@ -49,7 +49,7 @@ enum InputType{
 impl InputType {
     fn accepts(&self, c: char) -> bool {
         match &self {
-            Self::Alphanumeric => c.is_ascii_alphanumeric(),
+            Self::Name => c.is_ascii_alphanumeric() || c == ' ',
             Self::Number => c.is_ascii_digit(),
             Self::SignedNumber => c.is_ascii_digit() || c == '-',
         }
@@ -199,7 +199,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
         Some(id) => id.parse().unwrap(),
         None => return None,
     };
-    let name = match input_with_echo(stdout, 6, 4, &InputType::Alphanumeric) {
+    let name = match input_with_echo(stdout, 6, 4, &InputType::Name) {
         Some(name) => name,
         None => return None,
     };
@@ -318,7 +318,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
                 Print("Name"),
                 MoveTo(6,3),
             ).unwrap();
-            input_with_echo(stdout, 6, 3, &InputType::Alphanumeric)
+            input_with_echo(stdout, 6, 3, &InputType::Name)
         },
     };
 
