@@ -35,16 +35,6 @@ impl WarehouseCoords {
 
         Self::from(r, s, l, z)
     }
-
-    fn to_flattened(&self) -> usize {
-        let mut idx = 0;
-        idx += self.r * MAX_SHELVES * MAX_LEVELS * MAX_ZONES;
-        idx += self.s * MAX_LEVELS * MAX_ZONES;
-        idx += self.l * MAX_ZONES;
-        idx += self.z;
-
-        idx
-    }
 }
 
 struct WarehouseCoordsIter {
@@ -298,9 +288,9 @@ impl Warehouse {
             Quality::Fragile { max_level, .. } => { coord_iter.for_fragile(max_level); },
         }
 
-        for coords in coord_iter {
+        for (count, coords) in coord_iter.enumerate() {
             if self.check_empty_with_size(coords, item_size) { 
-                if let AllocationStrategy::RR = strategy { self.rr = coords.to_flattened() + item_size }
+                if let AllocationStrategy::RR = strategy { self.rr += count + item_size }
                 return Some(coords)
             };
         };
