@@ -56,7 +56,7 @@ impl InputType {
     }
 }
 
-fn input_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType) -> Option<String> {
+fn input_with_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType) -> Option<String> {
     let mut input = String::new();
 
     crossterm::execute!(
@@ -195,15 +195,15 @@ impl Menu {
 fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
     Menu::NewItem.render(stdout);
 
-    let id = match input_echo(stdout, 4,3,&InputType::Number) {
+    let id = match input_with_echo(stdout, 4,3,&InputType::Number) {
         Some(id) => id.parse().unwrap(),
         None => return None,
     };
-    let name = match input_echo(stdout, 6, 4, &InputType::Alphanumeric) {
+    let name = match input_with_echo(stdout, 6, 4, &InputType::Alphanumeric) {
         Some(name) => name,
         None => return None,
     };
-    let quantity = match input_echo(stdout, 10, 5,&InputType::Number) {
+    let quantity = match input_with_echo(stdout, 10, 5,&InputType::Number) {
         Some(quantity) => quantity.parse().unwrap(),
         None => return None,
     };
@@ -225,7 +225,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
                         Print("Size of Oversized Item: "),
                     ).unwrap();
 
-                    let item_size = match input_echo(stdout, 24,7, &InputType::Number) {
+                    let item_size = match input_with_echo(stdout, 24,7, &InputType::Number) {
                         Some(item_size) => item_size.parse().unwrap(),
                         None => return None,
                     };
@@ -241,12 +241,12 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
                         Print("Expiration Date (YYYY-MM-DD): ")
                     ).unwrap();
 
-                    let max_level = match input_echo(stdout, 27, 7, &InputType::Number) {
+                    let max_level = match input_with_echo(stdout, 27, 7, &InputType::Number) {
                         Some(max_level) => max_level.parse().unwrap(),
                         None => return None,
                     };
 
-                    let date = match input_echo(stdout, 30, 8, &InputType::SignedNumber) {
+                    let date = match input_with_echo(stdout, 30, 8, &InputType::SignedNumber) {
                         Some(input) => {
                             match Date::parse(&input, &Iso8601::DATE) {
                                 Ok(date) => date + Duration::days(3),
@@ -307,7 +307,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
                 Print("  ID"),
                 MoveTo(6,3),
             ).unwrap();
-            input_echo(stdout, 6, 3, &InputType::SignedNumber)
+            input_with_echo(stdout, 6, 3, &InputType::SignedNumber)
         },
         SearchType::Name => {
             crossterm::execute!(
@@ -318,7 +318,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
                 Print("Name"),
                 MoveTo(6,3),
             ).unwrap();
-            input_echo(stdout, 6, 3, &InputType::Alphanumeric)
+            input_with_echo(stdout, 6, 3, &InputType::Alphanumeric)
         },
     };
 
@@ -365,7 +365,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
 fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::RemoveItem.render(stdout);
 
-    let input = input_echo(stdout, 17, 3, &InputType::Number);
+    let input = input_with_echo(stdout, 17, 3, &InputType::Number);
 
     match input {
         None => panic!(),
@@ -417,7 +417,7 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         Print("Press esc when finished"),
     ).unwrap();
 
-    let date_limit = match input_echo(stdout, 55, 0, &InputType::SignedNumber) {
+    let date_limit = match input_with_echo(stdout, 55, 0, &InputType::SignedNumber) {
         Some(input) => {
             match Date::parse(&input, &Iso8601::DATE) {
                 Ok(date) => date + Duration::days(3),
