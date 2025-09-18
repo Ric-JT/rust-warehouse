@@ -177,10 +177,7 @@ impl Item {
     }
 
     pub fn get_coords_tuple(&self) -> Option<(usize, usize, usize, usize)> {
-        match self.coords {
-            None => None,
-            Some(c) => Some((c.r, c.s, c.l, c.z))
-        }
+        self.coords.map(|c| (c.r, c.s, c.l, c.z))
     }
 
     fn get_item_size(&self) -> usize {
@@ -332,7 +329,7 @@ impl Warehouse {
         self.by_id.entry(id).or_default().push(itemref.clone());
         self.by_name.entry(name).or_default().push(itemref); 
 
-        return Ok(coords)
+        Ok(coords)
     }
 
     pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<ItemRef>> {
@@ -351,7 +348,7 @@ impl Warehouse {
         let zone = self.get_mut(coords);
 
         match zone {
-            None => return Err(RemovalError),
+            None => Err(RemovalError),
             Some(item) => {
                 let item = item.clone();
                 let id = item.id;
@@ -373,32 +370,23 @@ impl Warehouse {
 
                 if let BTreeEntry::Occupied(entry) = self.sorted_name.entry(name.clone()).and_modify(|v| {
                     v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
-                }) {
-                    if entry.get().is_empty() {
+                }) && entry.get().is_empty() {
                         entry.remove_entry();
-                    }
                 };
 
                 if let HashEntry::Occupied(entry) = self.by_id.entry(id).and_modify(|v| {
                     v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
-                }) {
-                    if entry.get().is_empty() {
+                }) && entry.get().is_empty() {
                         entry.remove_entry();
-                    }
                 };
 
                 if let HashEntry::Occupied(entry) = self.by_name.entry(name).and_modify(|v| {
                     v.retain(| rc  | { !Rc::ptr_eq(rc,&item) });
-                }) {
-                    if entry.get().is_empty() {
+                }) && entry.get().is_empty() {
                         entry.remove_entry();
-                    }
                 };
 
-                match Rc::try_unwrap(item) {
-                    Err(..) => { unreachable!(); }
-                    Ok(item) => Ok(item),
-                }
+                Ok(Rc::into_inner(item).unwrap())
             }
         }
     }
