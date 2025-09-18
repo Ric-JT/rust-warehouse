@@ -2,6 +2,7 @@ use time::{UtcDateTime, Date, format_description::well_known::Rfc2822};
 
 use std::collections::{HashMap, hash_map::Entry as HashEntry, BTreeMap, btree_map::Entry as BTreeEntry};
 use std::rc::Rc;
+use std::fmt;
 
 const MAX_ROWS: usize = 5;
 const MAX_SHELVES: usize = 5;
@@ -9,7 +10,23 @@ const MAX_LEVELS: usize = 5;
 const MAX_ZONES: usize = 5;
 const WAREHOUSE_SIZE: usize = MAX_ROWS * MAX_SHELVES * MAX_LEVELS * MAX_ZONES;
 
+
 type ItemId = u32;
+
+use WarehouseError::*;
+pub enum WarehouseError {
+    AllocationError,
+    RemovalError,
+}
+
+impl fmt::Display for WarehouseError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::AllocationError => write!(f, "Warehouse could not find a valid spot"),
+            Self::RemovalError => write!(f, "Tried to remove item that doesn't exist"),
+        }
+    }
+}
 
 #[derive(Clone,Copy)]
 pub struct WarehouseCoords{r: usize, s: usize, l: usize, z: usize}
@@ -268,7 +285,7 @@ impl Warehouse {
         true
     }
 
-    pub fn find_valid_spot(&mut self, item: &Item, strategy: AllocationStrategy) -> Option<WarehouseCoords> {
+    pub fn find_valid_spot(&mut self, item: &Item, strategy: AllocationStrategy) -> Result<WarehouseCoords, WarehouseError> {
         let mut coord_iter = match strategy {
             AllocationStrategy::First => WarehouseCoordsIter::new(),
             AllocationStrategy::RR => WarehouseCoordsIter::from_flattened(self.rr),
@@ -276,7 +293,7 @@ impl Warehouse {
 
         let item_size = item.get_item_size();
 
-        if item_size > MAX_ZONES { return None }
+        if item_size > MAX_ZONES { return Err(AllocationError) }
 
         match item.quality {
             Quality::Normal => {},
@@ -287,17 +304,17 @@ impl Warehouse {
         for (count, coords) in coord_iter.enumerate() {
             if self.check_empty_with_size(coords, item_size) { 
                 if let AllocationStrategy::RR = strategy { self.rr += count + item_size }
-                return Some(coords)
+                return Ok(coords)
             };
         };
 
-        None
+        Err(AllocationError)
     }
 
-    pub fn add_item(&mut self, new_item: Item) -> Option<WarehouseCoords> {
+    pub fn add_item(&mut self, new_item: Item) -> Result<WarehouseCoords, WarehouseError> {
         let coords = new_item.coords.unwrap();
         let item_size = new_item.get_item_size();
-        if !self.check_empty_with_size(coords, item_size) { return None }
+        if !self.check_empty_with_size(coords, item_size) { return Err(AllocationError) }
 
 
         let id = new_item.id;
@@ -315,7 +332,7 @@ impl Warehouse {
         self.by_id.entry(id).or_default().push(itemref.clone());
         self.by_name.entry(name).or_default().push(itemref); 
 
-        return Some(coords)
+        return Ok(coords)
     }
 
     pub fn search_item(&self, search_type: SearchType, query: String) -> Option<&Vec<ItemRef>> {
@@ -330,11 +347,11 @@ impl Warehouse {
         }
     }
 
-    pub fn remove_item(&mut self, coords: WarehouseCoords) -> Option<Item> {
+    pub fn remove_item(&mut self, coords: WarehouseCoords) -> Result<Item, WarehouseError> {
         let zone = self.get_mut(coords);
 
         match zone {
-            None => return None,
+            None => return Err(RemovalError),
             Some(item) => {
                 let item = item.clone();
                 let id = item.id;
@@ -380,7 +397,7 @@ impl Warehouse {
 
                 match Rc::try_unwrap(item) {
                     Err(..) => { unreachable!(); }
-                    Ok(item) => Some(item),
+                    Ok(item) => Ok(item),
                 }
             }
         }

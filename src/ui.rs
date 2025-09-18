@@ -1,6 +1,7 @@
 use std::io::{Stdout};
+use std::fmt;
 
-use crate::warehouse::{AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
+use crate::warehouse::{self, AllocationStrategy, Item, Quality, SearchType, Warehouse, WarehouseCoords};
 
 use time::{Date, Duration, format_description::well_known::Iso8601};
 use crossterm::{
@@ -10,34 +11,40 @@ use crossterm::{
     cursor::{Show, Hide, MoveTo, MoveToNextLine, DisableBlinking, EnableBlinking},
 };
 
-enum Warning{
+use UiError::*;
+enum UiError{
     UserCancel,
-    WarehouseFull,
     DateInputError,
-    UnexistentItem
+    WarehouseError(warehouse::WarehouseError)
 }
 
-impl Warning {
-    fn render(self, stdout: &mut Stdout) {
-        let warning = match self {
-            Warning::UserCancel => "Operation cancelled by user",
-            Warning::WarehouseFull => "Warehouse could not find a valid spot",
-            Warning::DateInputError => "Error in date input",
-            Warning::UnexistentItem => "Tried to remove item that doesn't exist",
-        };
-
-
-        crossterm::execute!(
-            stdout,
-            Clear(ClearType::All),
-            MoveTo(0,0),
-            Print(warning),
-            MoveToNextLine(1),
-            Print("Press esc or enter to continue"),
-        ).unwrap();
-
-        wait_for_keypress(vec![KeyCode::Esc, KeyCode::Enter]);
+impl fmt::Display for UiError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::UserCancel => write!(f, "Operation cancelled by user"),
+            Self::DateInputError => write!(f, "Error in date input"),
+            Self::WarehouseError(e) => e.fmt(f),
+        }
     }
+}
+
+impl From<warehouse::WarehouseError> for UiError {
+    fn from(value: warehouse::WarehouseError) -> Self {
+        Self::WarehouseError(value)
+    }
+}
+
+fn render_message(message: String, stdout: &mut Stdout) {
+    crossterm::execute!(
+        stdout,
+        Clear(ClearType::All),
+        MoveTo(0,0),
+        Print(message),
+        MoveToNextLine(1),
+        Print("Press esc or enter to continue"),
+    ).unwrap();
+
+    wait_for_keypress(vec![KeyCode::Esc, KeyCode::Enter]);
 }
 
 enum InputType{
@@ -56,7 +63,7 @@ impl InputType {
     }
 }
 
-fn input_with_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType) -> Option<String> {
+fn input_with_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &InputType) -> Result<String, UiError> {
     let mut input = String::new();
 
     crossterm::execute!(
@@ -72,10 +79,10 @@ fn input_with_echo(stdout: &mut Stdout, column: u16, row: u16, input_type: &Inpu
                 KeyCode::Char(c) if input_type.accepts(c) => input.push(c),
                 KeyCode::Backspace => { input.pop(); },
                 KeyCode::Enter => {
-                    if input.is_empty() { break None }
-                    else { break Some(input) }
+                    if input.is_empty() { break Err(UserCancel) }
+                    else { break Ok(input) }
                 }
-                KeyCode::Esc => break None,
+                KeyCode::Esc => break Err(UserCancel),
                 _ => {}
             }
             _ => {}
@@ -192,21 +199,12 @@ impl Menu {
     }
 }
 
-fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
+fn new_item_menu(stdout: &mut Stdout) -> Result<Item, UiError> {
     Menu::NewItem.render(stdout);
 
-    let id = match input_with_echo(stdout, 4,3,&InputType::Number) {
-        Some(id) => id.parse().unwrap(),
-        None => return None,
-    };
-    let name = match input_with_echo(stdout, 6, 4, &InputType::Name) {
-        Some(name) => name,
-        None => return None,
-    };
-    let quantity = match input_with_echo(stdout, 10, 5,&InputType::Number) {
-        Some(quantity) => quantity.parse().unwrap(),
-        None => return None,
-    };
+    let id = input_with_echo(stdout, 4,3,&InputType::Number)?.parse().unwrap();
+    let name = input_with_echo(stdout, 6, 4, &InputType::Name)?;
+    let quantity = input_with_echo(stdout, 10, 5,&InputType::Number)?.parse().unwrap();
 
     crossterm::execute!(
         stdout,
@@ -225,10 +223,7 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
                         Print("Size of Oversized Item: "),
                     ).unwrap();
 
-                    let item_size = match input_with_echo(stdout, 24,7, &InputType::Number) {
-                        Some(item_size) => item_size.parse().unwrap(),
-                        None => return None,
-                    };
+                    let item_size = input_with_echo(stdout, 24,7, &InputType::Number)?.parse().unwrap();
 
                     break Quality::Oversized(item_size);
                 }
@@ -241,22 +236,14 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
                         Print("Expiration Date (YYYY-MM-DD): ")
                     ).unwrap();
 
-                    let max_level = match input_with_echo(stdout, 27, 7, &InputType::Number) {
-                        Some(max_level) => max_level.parse().unwrap(),
-                        None => return None,
-                    };
-
-                    let date = match input_with_echo(stdout, 30, 8, &InputType::Date) {
-                        Some(input) => {
-                            match Date::parse(&input, &Iso8601::DATE) {
-                                Ok(date) => date + Duration::days(3),
-                                Err(..) => {
-                                    Warning::DateInputError.render(stdout);
-                                    return new_item_menu(stdout);
-                                }
-                            }
-                        },
-                        None => return None,
+                    let max_level = input_with_echo(stdout, 27, 7, &InputType::Number)?.parse().unwrap();
+                    let input = input_with_echo(stdout, 30, 8, &InputType::Date)?;
+                    let date = match Date::parse(&input, &Iso8601::DATE) {
+                        Ok(date) => date + Duration::days(3),
+                        Err(..) => {
+                            render_message(DateInputError.to_string(), stdout);
+                            return new_item_menu(stdout);
+                        }
                     };
 
                     break Quality::Fragile {
@@ -270,31 +257,20 @@ fn new_item_menu(stdout: &mut Stdout) -> Option<Item> {
         }
     };
 
-    Some(Item::new(id, name, quantity, quality))
+    Ok(Item::new(id, name, quantity, quality))
 }
 
-fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) {
-    let mut new_item = match new_item_menu(stdout) {
-        Some(item) => item,
-        None => {
-            Warning::UserCancel.render(stdout);
-            return;
-        }
-    };
+fn allocate_new_item(stdout: &mut Stdout, warehouse: &mut Warehouse, strategy: AllocationStrategy) -> Result<(), UiError> {
+    let mut new_item = new_item_menu(stdout)?;
 
-    match warehouse.find_valid_spot(&new_item, strategy) {
-        None => {
-            Warning::WarehouseFull.render(stdout);
-            return;
-        },
-        Some(coords) => {
-            new_item.set_coords(coords);
-            warehouse.add_item(new_item);
-        }
-    }
+    let coords = warehouse.find_valid_spot(&new_item, strategy)?;
+    new_item.set_coords(coords);
+
+    warehouse.add_item(new_item)?;
+    Ok(())
 }
 
-fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchType) {
+fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchType) -> Result<(),UiError> {
     Menu::SearchItem.render(stdout);
 
     let query = match search_type {
@@ -320,14 +296,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
             ).unwrap();
             input_with_echo(stdout, 6, 3, &InputType::Name)
         },
-    };
-
-    if query.is_none() {
-        Warning::UserCancel.render(stdout);
-        return
-    }
-    
-    let query = query.unwrap();
+    }?;
 
     let results = warehouse.search_item(search_type, query);
 
@@ -360,26 +329,20 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
     }
 
     wait_for_keypress(vec![KeyCode::Esc]);
+    Ok(())
 }
 
-fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) {
+fn remove_item(stdout: &mut Stdout, warehouse: &mut Warehouse) -> Result<(),UiError> {
     Menu::RemoveItem.render(stdout);
 
-    let input = input_with_echo(stdout, 17, 3, &InputType::Number);
+    let input = input_with_echo(stdout, 17, 3, &InputType::Number)?.parse().unwrap();
+    let coords = WarehouseCoords::from_flattened(input);
 
-    match input {
-        None => panic!(),
-        Some(input) => {
-            let input = input.parse().unwrap();
-            let coords = WarehouseCoords::from_flattened(input);
-            if let None = warehouse.remove_item(coords) {
-                Warning::UnexistentItem.render(stdout)
-            }
-        }
-    }
+    warehouse.remove_item(coords)?;
+    Ok(())
 }
 
-fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
+fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) -> Result<(),UiError> {
     crossterm::execute!(
         stdout,
         Clear(ClearType::All),
@@ -405,9 +368,10 @@ fn display_sorted_items(stdout: &mut Stdout, warehouse: &Warehouse) {
     }
 
     wait_for_keypress(vec![KeyCode::Esc]);
+    Ok(())
 }
 
-fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
+fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) -> Result<(),UiError> {
     crossterm::execute!(
         stdout,
         Clear(ClearType::All),
@@ -417,20 +381,10 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
         Print("Press esc when finished"),
     ).unwrap();
 
-    let date_limit = match input_with_echo(stdout, 55, 0, &InputType::Date) {
-        Some(input) => {
-            match Date::parse(&input, &Iso8601::DATE) {
-                Ok(date) => date + Duration::days(3),
-                Err(..) => {
-                    Warning::DateInputError.render(stdout);
-                    return display_items_near_expiration(stdout, warehouse);
-                }
-            }
-        },
-        None => {
-            Warning::UserCancel.render(stdout);
-            return
-        },
+    let input = input_with_echo(stdout, 55, 0, &InputType::Date)?;
+    let date_limit = match Date::parse(&input, &Iso8601::DATE) {
+        Ok(date) => date + Duration::days(3),
+        Err(..) => return Err(DateInputError),
     };
 
     crossterm::execute!(stdout, MoveToNextLine(2)).unwrap();
@@ -459,49 +413,32 @@ fn display_items_near_expiration(stdout: &mut Stdout, warehouse: &Warehouse) {
     }
 
     wait_for_keypress(vec![KeyCode::Esc]);
+    Ok(())
 }
 
 pub fn main_menu(stdout: &mut Stdout, warehouse: &mut Warehouse) {
     Menu::Main.render(stdout);
 
     loop {
-        match read().unwrap() {
+        let result = match read().unwrap() {
             Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
                 match key_event.code {
-                    KeyCode::Char('1') => {
-                        allocate_new_item(stdout, warehouse, AllocationStrategy::First);
-                        Menu::Main.render(stdout);
-                    }
-                    KeyCode::Char('2') => {
-                        allocate_new_item(stdout, warehouse, AllocationStrategy::RR);
-                        Menu::Main.render(stdout);
-                    }
-                    KeyCode::Char('3') => {
-                        remove_item(stdout, warehouse);
-                        Menu::Main.render(stdout);
-                    },
-                    KeyCode::Char('4') => {
-                        search_item(stdout, warehouse, SearchType::ID);
-                        Menu::Main.render(stdout);
-                    },
-                    KeyCode::Char('5') => {
-                        search_item(stdout, warehouse, SearchType::Name);
-                        Menu::Main.render(stdout);
-                    },
-
-                    KeyCode::Char('6') => {
-                        display_sorted_items(stdout, warehouse);
-                        Menu::Main.render(stdout);
-                    },
-                    KeyCode::Char('7') => {
-                        display_items_near_expiration(stdout, warehouse);
-                        Menu::Main.render(stdout);
-                    },
+                    KeyCode::Char('1') => allocate_new_item(stdout, warehouse, AllocationStrategy::First),
+                    KeyCode::Char('2') => allocate_new_item(stdout, warehouse, AllocationStrategy::RR),
+                    KeyCode::Char('3') => remove_item(stdout, warehouse),
+                    KeyCode::Char('4') => search_item(stdout, warehouse, SearchType::ID),
+                    KeyCode::Char('5') => search_item(stdout, warehouse, SearchType::Name),
+                    KeyCode::Char('6') => display_sorted_items(stdout, warehouse),
+                    KeyCode::Char('7') => display_items_near_expiration(stdout, warehouse),
                     KeyCode::Char('q') | KeyCode::Esc => return,
-                    _ => {}
+                    _ => Ok(()),
                 }
             }
-            _ => {}
+            _ => Ok(()),
+        };
+        if let Err(e) = result {
+            render_message(e.to_string(),stdout)
         }
+        Menu::Main.render(stdout);
     }
 }
