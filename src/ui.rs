@@ -307,7 +307,7 @@ fn search_item(stdout: &mut Stdout, warehouse: &Warehouse, search_type: SearchTy
                 Print("  ID"),
                 MoveTo(6,3),
             ).unwrap();
-            input_with_echo(stdout, 6, 3, &InputType::SignedNumber)
+            input_with_echo(stdout, 6, 3, &InputType::Number)
         },
         SearchType::Name => {
             crossterm::execute!(
