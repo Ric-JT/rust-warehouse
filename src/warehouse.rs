@@ -133,9 +133,9 @@ impl Iterator for WarehouseCoordsIter {
 
 pub enum Quality {
     Normal,
-    Oversized(u32),
+    Oversized(usize),
     Fragile {
-        max_level: u32,
+        max_level: usize,
         date: Date,
     },
 }
@@ -178,7 +178,7 @@ impl Item {
 
     fn get_item_size(&self) -> usize {
         match self.quality {
-            Quality::Oversized(size) => size as usize,
+            Quality::Oversized(size) => size,
             _ => 1,
         }
     }
@@ -295,7 +295,7 @@ impl Warehouse {
         match item.quality {
             Quality::Normal => {},
             Quality::Oversized(..) => { coord_iter.for_oversized(item_size); },
-            Quality::Fragile { max_level, .. } => { coord_iter.for_fragile(max_level as usize); },
+            Quality::Fragile { max_level, .. } => { coord_iter.for_fragile(max_level); },
         }
 
         for coords in coord_iter {
