@@ -1,12 +1,15 @@
-mod warehouse;
 mod ui;
+mod warehouse;
 
-use std::io::{stdout, Stdout};
+use std::io::{Stdout, stdout};
 
-use warehouse::Warehouse;
 use ui::main_menu;
+use warehouse::Warehouse;
 
-use crossterm::{self, terminal::{self, EnterAlternateScreen, LeaveAlternateScreen}};
+use crossterm::{
+    self,
+    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+};
 
 fn terminal_cleanup(stdout: &mut Stdout) {
     crossterm::execute!(
